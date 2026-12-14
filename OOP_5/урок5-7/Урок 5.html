@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Урок 5. Интерфейсы в C# (библиотека)</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css">
+<style>
+  :root {
+    --accent: #2c5aa0;
+    --accent-light: #e8f0fb;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --muted: #57606a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+    color: var(--text);
+    line-height: 1.65;
+    font-size: 16px;
+  }
+  h1 { font-size: 2em; border-bottom: 3px solid var(--accent); padding-bottom: 8px; margin-top: 0; }
+  h2 { font-size: 1.45em; margin-top: 2em; color: var(--accent); border-left: 5px solid var(--accent); padding-left: 12px; }
+  h3 { font-size: 1.2em; margin-top: 1.5em; }
+  p { margin: 0.6em 0; }
+  ul, ol { padding-left: 1.4em; }
+  li { margin: 0.35em 0; }
+  code { background: #f0f3f6; padding: 2px 6px; border-radius: 4px; font-family: "Consolas", "Courier New", monospace; font-size: 0.92em; }
+  pre { border-radius: 8px; overflow-x: auto; }
+  pre[class*="language-"] { margin: 1em 0; padding: 16px 18px; font-size: 14.5px; line-height: 1.5; }
+  :not(pre) > code { white-space: nowrap; }
+
+  .alert {
+    padding: 12px 16px;
+    border-left: 5px solid var(--accent);
+    background: var(--accent-light);
+    border-radius: 6px;
+    margin: 1em 0;
+  }
+  .alert-warn { border-left-color: #d9822b; background: #fff4e6; }
+  .alert-title { font-weight: 700; margin-bottom: 4px; display: block; }
+
+  details {
+    background: #f7f9fc;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    padding: 10px 16px;
+    margin: 0.7em 0;
+  }
+  details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--accent);
+    list-style: none;
+    user-select: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before {
+    content: "▸ ";
+    display: inline-block;
+  }
+  details[open] summary::before { content: "▾ "; }
+  details[open] summary { margin-bottom: 8px; }
+  details p { margin: 0.3em 0; }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1em 0;
+    font-size: 0.95em;
+  }
+  th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--accent-light); font-weight: 700; }
+
+  .task {
+    background: #f0f9ff;
+    border: 2px dashed var(--accent);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin: 1.2em 0;
+  }
+  .task h3 { margin-top: 0; }
+
+  .glossary { background: #fafbfc; border: 1px solid var(--border); border-radius: 8px; padding: 12px 20px; margin: 1em 0; }
+  .glossary dt { font-weight: 700; margin-top: 8px; }
+  .glossary dd { margin: 2px 0 8px 0; }
+
+  footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9em; }
+</style>
+</head>
+<body>
+
+<h1>Урок 5. Интерфейсы. Создание гибких контрактов для классов</h1>
+
+<p><b>Цели урока:</b></p>
+<ul>
+  <li>понять, что такое интерфейс и чем он отличается от класса и абстрактного класса;</li>
+  <li>научиться объявлять интерфейсы и реализовывать их (неявно и явно);</li>
+  <li>освоить множественную реализацию и полиморфизм через интерфейсы;</li>
+  <li>научиться проектировать слабосвязанный код.</li>
+</ul>
+
+<h2>Ключевые термины</h2>
+<dl class="glossary">
+  <dt>Интерфейс (Interface)</dt>
+  <dd>Ссылочный тип, определяющий контракт — набор публичных членов без реализации.</dd>
+  <dt>Контракт (Contract)</dt>
+  <dd>Соглашение: «любой, кто реализует этот интерфейс, обязан уметь делать то-то и то-то».</dd>
+  <dt>Реализация (Implementation)</dt>
+  <dd>Предоставление классом конкретных тел для всех членов интерфейса.</dd>
+  <dt>Неявная реализация (Implicit Implementation)</dt>
+  <dd>Обычный публичный член класса с сигнатурой, совпадающей с интерфейсом.</dd>
+  <dt>Явная реализация (Explicit Implementation)</dt>
+  <dd>Член вида <code>void INotifier.Send(...)</code> — доступен только через ссылку на интерфейс.</dd>
+  <dt>Множественная реализация (Multiple Implementation)</dt>
+  <dd>Способность класса реализовывать несколько интерфейсов одновременно.</dd>
+  <dt>Полиморфизм (Polymorphism)</dt>
+  <dd>Возможность работать с объектами разных классов через общий интерфейс.</dd>
+  <dt>Слабая связность (Loose Coupling)</dt>
+  <dd>Зависимость кода от абстракции, а не от конкретной реализации.</dd>
+  <dt>Метод по умолчанию (Default Interface Method)</dt>
+  <dd>Метод интерфейса с готовой реализацией (C# 8+), не ломающий существующие классы.</dd>
+  <dt>Абстрактный класс (Abstract Class)</dt>
+  <dd>Базовый класс, который нельзя инстанцировать; может содержать готовый код и состояние.</dd>
+</dl>
+
+<hr>
+
+<h2>1. Повторение: блиц-опрос</h2>
+<p>Вопросы по прошлому уроку (static, Singleton). <b>Нажмите на вопрос, чтобы увидеть ответ.</b></p>
+
+<details>
+  <summary>1. К чему принадлежит статический член — к объекту или к классу?</summary>
+  <p>К <b>классу в целом</b>. Он один на все экземпляры и доступен через имя класса.</p>
+</details>
+
+<details>
+  <summary>2. Можно ли создать экземпляр статического класса через <code>new</code>?</summary>
+  <p><b>Нет.</b> Статический класс нельзя инстанцировать; он содержит только статические члены.</p>
+</details>
+
+<details>
+  <summary>3. Какая комбинация делает класс Одиночкой?</summary>
+  <p>Приватный конструктор + приватное статическое поле для экземпляра + публичный статический метод/свойство, возвращающее этот экземпляр.</p>
+</details>
+
+<details>
+  <summary>4. В чём преимущество потокобезопасной реализации через <code>Lazy&lt;T&gt;</code>?</summary>
+  <p>Потокобезопасная ленивая инициализация «из коробки», без ручных <code>lock</code> и двойной проверки.</p>
+</details>
+
+<details>
+  <summary>5. Почему Одиночка иногда считается анти-паттерном?</summary>
+  <p>Глобальное состояние, скрытые зависимости, сложность тестирования, нарушение принципа единственной ответственности, сильная связность.</p>
+</details>
+
+<details>
+  <summary>6. Какая современная альтернатива Одиночке для управления зависимостями?</summary>
+  <p>Внедрение зависимостей (Dependency Injection) и IoC-контейнеры.</p>
+</details>
+
+<hr>
+
+<h2>2. Проблема: почему наследования недостаточно</h2>
+<p>Представим библиотеку. Читателям нужно отправлять уведомления о задолженности, поступлении книги или её возврате. У библиотеки есть несколько классов для разных каналов связи:</p>
+
+<pre class="language-csharp"><code>public class EmailNotifier { public void SendEmail(string message) { /*...*/ } }
+public class SmsNotifier   { public void SendSms(string message)   { /*...*/ } }
+public class PushNotifier  { public void SendPush(string message)  { /*...*/ } }</code></pre>
+
+<p>Все они делают одно и то же — уведомляют читателя. Как написать <b>один универсальный метод</b> <code>NotifyReader</code>, работающий с любым из них?</p>
+
+<p>Наследование здесь не спасает: класс может иметь <b>только одного родителя</b>. А в библиотеке есть ещё и другие сущности, которые должны обладать способностями из разных семейств:</p>
+<ul>
+  <li><b>Book</b> — печатное издание, но его <b>можно выдать</b> читателю;</li>
+  <li><b>DVD</b> — медианоситель, его тоже <b>можно выдать</b>;</li>
+  <li><b>AudioBook</b> — аудиокнига, её <b>можно выдать</b> и <b>воспроизвести</b>.</li>
+</ul>
+<p>Нельзя унаследовать их всех от общего предка «Выдаваемое»: <code>Book</code> уже наследуется от <code>PrintedItem</code>, <code>DVD</code> — от <code>MediaItem</code>, и вторую иерархию не пристроить.</p>
+
+<div class="alert">
+  <span class="alert-title">Вывод</span>
+  Нужен механизм, который говорит: «метод работает с любым объектом, у которого есть метод уведомления (или выдачи), — неважно, от кого он унаследован». Этот механизм — <b>интерфейс</b>.
+</div>
+
+<hr>
+
+<h2>3. Интерфейс: определение и синтаксис</h2>
+<p><b>Интерфейс (Interface)</b> — ссылочный тип, который определяет <b>контракт</b>. Класс или структура, реализующие интерфейс, обязаны предоставить реализацию всех его членов. Это чисто абстрактный тип: набор публичных методов, свойств, событий — <b>без реализации</b>.</p>
+
+<h3>Аналогия: USB-порт</h3>
+<ul>
+  <li><b>USB-порт</b> — интерфейс: задаёт стандарт разъёма и протокол, но сам ничего не делает.</li>
+  <li><b>Флешка, мышь, клавиатура</b> — классы, реализующие интерфейс: у каждой есть USB-штекер.</li>
+  <li><b>Реализация</b> — внутреннее устройство у всех разное (микросхемы памяти vs оптический сенсор).</li>
+  <li><b>Полиморфизм</b> — компьютеру всё равно, что подключено: если есть USB-штекер, с устройством можно обмениваться данными.</li>
+</ul>
+
+<p><b>Библиотечная аналогия:</b> <code>INotifier</code> — это «читательский билет для уведомлений»: любой канал связи (Email, SMS, Push), получивший такой «билет», обязан уметь доставить сообщение читателю.</p>
+
+<h3>Синтаксис определения</h3>
+
+<pre class="language-csharp"><code>public interface INotifier
+{
+    void Send(string message); // нет тела {} и нет модификаторов доступа
+}</code></pre>
+
+<p>Правила:</p>
+<ul>
+  <li>ключевое слово <code>interface</code>;</li>
+  <li>по соглашению имя начинается с заглавной <b><code>I</code></b> (<code>INotifier</code>, <code>ILendable</code>);</li>
+  <li>члены интерфейса <b>не имеют тела</b> и <b>модификаторов доступа</b> — они всегда <code>public</code> по определению.</li>
+</ul>
+
+<hr>
+
+<h2>4. Реализация интерфейса</h2>
+<p>Класс указывает интерфейс после имени через двоеточие:</p>
+
+<pre class="language-csharp"><code>class ИмяКласса : IИмяИнтерфейса</code></pre>
+
+<div class="alert alert-warn">
+  <span class="alert-title">Золотое правило</span>
+  Если класс заявил, что реализует интерфейс, он обязан предоставить <b>публичную</b> реализацию <b>всех</b> членов интерфейса. Пропуск хотя бы одного — ошибка компиляции.
+</div>
+
+<h3>4.1. Неявная (Implicit) реализация — 99% случаев</h3>
+
+<pre class="language-csharp"><code>public class EmailNotifier : INotifier
+{
+    public void Send(string message)
+    {
+        Console.WriteLine($"EMAIL читателю: {message}");
+    }
+}</code></pre>
+
+<p>Метод <code>Send</code> — обычный публичный член класса, его можно вызвать напрямую:</p>
+
+<pre class="language-csharp"><code>var emailNotifier = new EmailNotifier();
+emailNotifier.Send("Книга ждёт вас на полке");</code></pre>
+
+<h3>4.2. Явная (Explicit) реализация</h3>
+<p>Метод интерфейса скрыт от прямого вызова через переменную класса и доступен <b>только через ссылку на интерфейс</b>.</p>
+
+<pre class="language-csharp"><code>public class InternalNotifier : INotifier
+{
+    void INotifier.Send(string message) // без public!
+    {
+        Console.WriteLine($"Служебное уведомление: {message}");
+    }
+}
+
+// Использование:
+InternalNotifier internalNotifier = new InternalNotifier();
+// internalNotifier.Send("..."); // ОШИБКА КОМПИЛЯЦИИ!
+
+INotifier notifier = internalNotifier; // приведение к интерфейсу
+notifier.Send("Книга поступила в фонд");</code></pre>
+
+<p><b>Аналогия «Роли сотрудника библиотеки»:</b></p>
+<ul>
+  <li><i>Неявная реализация</i> — умение <code>Говорить()</code>: публичное, используется и в роли Библиотекаря, и в роли Консультанта.</li>
+  <li><i>Явная реализация</i> — умение <code>ОтдаватьПриказ()</code> из интерфейса <code>IКомандир</code>: неуместно в общении с читателями, доступно только «в роли командира».</li>
+</ul>
+
+<p><b>Когда использовать явную реализацию:</b></p>
+<ol>
+  <li><b>Конфликт имён</b> — класс реализует два интерфейса с одинаковой сигнатурой <code>Print()</code>; хотя бы один нужно реализовать явно.</li>
+  <li><b>Сокрытие реализации</b> — метод интерфейса является технической деталью и не должен попадать в публичный API класса (например, служебные уведомления сотрудникам).</li>
+</ol>
+
+<hr>
+
+<h2>5. Множественная реализация интерфейсов</h2>
+<p>Класс в C# может наследоваться <b>только от одного</b> базового класса, но реализовывать <b>сколько угодно</b> интерфейсов:</p>
+
+<pre class="language-csharp"><code>class ИмяКласса : IИнтерфейс1, IИнтерфейс2, IИнтерфейс3</code></pre>
+
+<p><b>Аналогия: аудиокнига в библиотеке</b> — это объект, реализующий сразу несколько возможностей:</p>
+<ul>
+  <li><code>ILendable</code> — её можно выдать читателю;</li>
+  <li><code>IListenable</code> — её можно воспроизвести;</li>
+  <li><code>ICatalogable</code> — она участвует в каталоге.</li>
+</ul>
+<p>При этом <code>AudioBook</code> не является ни «Просто книгой», ни «Просто плеером» — это самостоятельная сущность с набором ролей.</p>
+
+<pre class="language-csharp"><code>public interface ILendable    { void Lend(string reader); }
+public interface IListenable  { void Play(); }
+public interface ICatalogable { string GetCatalogInfo(); }
+
+public class AudioBook : ILendable, IListenable, ICatalogable
+{
+    public void Lend(string reader) =&gt; Console.WriteLine($"Аудиокнига выдана: {reader}");
+    public void Play()              =&gt; Console.WriteLine("Воспроизведение аудиокниги...");
+    public string GetCatalogInfo()  =&gt; "Аудиокнига, жанр: фантастика";
+}</code></pre>
+
+<hr>
+
+<h2>6. Полиморфизм через интерфейсы</h2>
+<p>Переменная типа интерфейс может хранить ссылку на объект <b>любого</b> класса, который этот интерфейс реализует.</p>
+
+<pre class="language-csharp"><code>public class NotificationService
+{
+    // Зависимость от АБСТРАКЦИИ (INotifier), а не от конкретной реализации
+    public void NotifyReader(INotifier notifier, string message)
+    {
+        Console.WriteLine("Начинаю процесс уведомления...");
+        notifier.Send(message);
+        Console.WriteLine("Уведомление отправлено.");
+    }
+}</code></pre>
+
+<p>Метод <code>NotifyReader</code> ничего не знает о почте, SMS или push. Он знает только, что у <code>notifier</code> гарантированно есть <code>Send</code>. Код становится <b>слабосвязанным (loosely coupled)</b>.</p>
+
+<pre class="language-csharp"><code>var service = new NotificationService();
+service.NotifyReader(new EmailNotifier(), "Книга ждёт вас на полке");
+service.NotifyReader(new SmsNotifier(),   "Срок возврата — завтра");
+service.NotifyReader(new PushNotifier(),  "Поступила новая книга по вашему профилю");</code></pre>
+
+<hr>
+
+<h2>7. Наследование интерфейсов</h2>
+<p>Интерфейсы, как и классы, могут наследоваться друг от друга:</p>
+
+<pre class="language-csharp"><code>public interface ICatalogable { string GetCatalogInfo(); }
+public interface ILendable    { void Lend(string reader); }
+
+public interface ILibraryItem : ICatalogable, ILendable
+{
+    void MarkLost(); // собственный член
+}
+
+public class Book : ILibraryItem
+{
+    public string GetCatalogInfo() =&gt; "Печатная книга";
+    public void Lend(string reader) =&gt; Console.WriteLine($"Выдана книга: {reader}");
+    public void MarkLost()          =&gt; Console.WriteLine("Книга списана как утерянная");
+}</code></pre>
+
+<p>Класс, реализующий <code>ILibraryItem</code>, обязан реализовать <b>все три</b> метода: <code>GetCatalogInfo</code>, <code>Lend</code>, <code>MarkLost</code>.</p>
+
+<hr>
+
+<h2>8. Методы по умолчанию в интерфейсах (C# 8+)</h2>
+<p><b>Проблема:</b> интерфейс <code>ILibraryLogger</code> реализуют 100 классов в системе библиотеки. Нужно добавить <code>LogWarning()</code> — придётся править все 100 классов, иначе код не скомпилируется. Это <b>ломающее изменение</b>.</p>
+<p><b>Решение:</b> метод с реализацией по умолчанию прямо в интерфейсе.</p>
+
+<pre class="language-csharp"><code>public interface ILibraryLogger
+{
+    void LogInfo(string message);
+
+    // Реализация по умолчанию
+    void LogError(string message)
+    {
+        Console.WriteLine($"ОШИБКА: {message}");
+    }
+}
+
+public class SimpleLibraryLogger : ILibraryLogger
+{
+    public void LogInfo(string message) =&gt; Console.WriteLine($"ИНФО: {message}");
+    // LogError реализовывать НЕ обязан — возьмётся версия из интерфейса
+}</code></pre>
+
+<p>Позволяет расширять интерфейсы, не ломая существующий код.</p>
+
+<hr>
+
+<h2>9. Интерфейсы vs абстрактные классы</h2>
+
+<table>
+  <tr><th>Критерий</th><th>Интерфейс</th><th>Абстрактный класс</th></tr>
+  <tr><td>Наследование</td><td>сколько угодно</td><td>только один родитель</td></tr>
+  <tr><td>Реализация</td><td>по умолчанию нет (кроме C# 8+)</td><td>может содержать готовый код</td></tr>
+  <tr><td>Поля / состояние</td><td>нет (до C# 8 — нет полей)</td><td>есть</td></tr>
+  <tr><td>Конструкторы</td><td>нет</td><td>есть</td></tr>
+  <tr><td>Смысл</td><td><b>что умеет</b> (роль, контракт)</td><td><b>чем является</b> (базовая сущность)</td></tr>
+</table>
+
+<p><b>Аналогия из библиотеки:</b></p>
+<ul>
+  <li><b>Интерфейс <code>ILendable</code></b> — «лицензия на выдачу»: её может получить и <code>Book</code>, и <code>DVD</code>, и <code>AudioBook</code> — у них нет общего предка, но все подписали контракт «меня можно выдать читателю».</li>
+  <li><b>Абстрактный класс <code>LibraryItem</code></b> — общий чертёж единицы хранения с готовыми частями (<code>InventoryNumber</code>, <code>Title</code>, <code>GetLocation()</code>). На его основе строятся тесно связанные сущности: <code>Book</code>, <code>DVD</code>, <code>Magazine</code>. Но <code>Book</code> не может быть одновременно и <code>DVD</code>.</li>
+</ul>
+
+<div class="alert">
+  <span class="alert-title">Золотое правило</span>
+  Если сомневаетесь — начинайте с интерфейса. Он гибче.
+</div>
+
+<hr>
+
+<h2>10. Интерфейсы в библиотеке .NET</h2>
+<ul>
+  <li><b><code>IEnumerable&lt;T&gt;</code></b> — «по моим элементам можно пройтись <code>foreach</code>». Благодаря ему LINQ работает с каталогом книг <code>List&lt;Book&gt;</code>, массивами и другими коллекциями.</li>
+  <li><b><code>IComparable&lt;T&gt;</code></b> — позволяет объектам сравнивать себя с другими. Реализовав <code>IComparable&lt;Book&gt;</code>, можно вызвать <code>catalog.Sort()</code> и отсортировать книги по названию или автору.</li>
+  <li><b><code>IDisposable</code></b> — для классов, управляющих неуправляемыми ресурсами (файл с каталогом, сетевое подключение к электронной библиотеке). Единый метод <code>Dispose()</code>; конструкция <code>using</code> работает именно с ним.</li>
+</ul>
+
+<div class="alert">
+  <span class="alert-title">Интересный факт</span>
+  Практика именования интерфейсов с префикса <code>I</code> была популяризирована в COM (Component Object Model) от Microsoft ещё до появления .NET. Она оказалась настолько удачной и повышающей читаемость кода, что стала де-факто стандартом в C# и других языках платформы.
+</div>
+
+<hr>
+
+<div class="task">
+  <h3>11. Практическое задание</h3>
+  <p><b>Задача:</b> создать систему уведомлений читателей библиотеки с несколькими классами, объединёнными общим интерфейсом.</p>
+  <p><b>Требования:</b></p>
+  <ol>
+    <li>Объявите интерфейс <code>INotifier</code> с методом <code>void Send(string message)</code>.</li>
+    <li>Реализуйте его в трёх классах: <code>EmailNotifier</code>, <code>SmsNotifier</code>, <code>PushNotifier</code> (неявная реализация).</li>
+    <li>Создайте класс <code>NotificationService</code> с методом <code>NotifyReader(INotifier notifier, string message)</code>.</li>
+    <li>В <code>Main</code> создайте <code>List&lt;INotifier&gt;</code>, добавьте все три отправителя и в цикле вызовите <code>NotifyReader</code> для каждого — например, с сообщением «Книга ждёт вас на полке».</li>
+    <li><i>Дополнительно:</i> добавьте класс <code>InternalNotifier</code> с <b>явной</b> реализацией <code>INotifier.Send</code> и продемонстрируйте, что прямой вызов <code>internalNotifier.Send(...)</code> не компилируется, а вызов через <code>INotifier</code> — работает (сообщение «Книга поступила в фонд»).</li>
+  </ol>
+</div>
+
+<hr>
+
+<h2>12. Итоги урока</h2>
+<ul>
+  <li>Интерфейс — это <b>контракт</b> («что умеет»), а не класс («чем является»).</li>
+  <li>Члены интерфейса публичны по умолчанию и не имеют тела (кроме методов по умолчанию с C# 8).</li>
+  <li>Реализация бывает <b>неявная</b> (обычный публичный метод) и <b>явная</b> (<code>void INotifier.Send(...)</code>, доступна только через интерфейс).</li>
+  <li>Класс может реализовывать <b>много</b> интерфейсов — это главное преимущество перед наследованием. Пример из библиотеки: <code>AudioBook : ILendable, IListenable, ICatalogable</code>.</li>
+  <li>Интерфейсы обеспечивают <b>полиморфизм</b> и <b>слабую связность</b>: <code>NotificationService.NotifyReader</code> зависит от <code>INotifier</code>, а не от конкретного канала связи.</li>
+  <li>Интерфейсы наследуются друг от друга (<code>ILibraryItem : ICatalogable, ILendable</code>); методы по умолчанию позволяют расширять контракт без ломающих изменений.</li>
+  <li>В .NET интерфейсы — основа коллекций (<code>IEnumerable&lt;T&gt;</code>), сортировки (<code>IComparable&lt;T&gt;</code>), освобождения ресурсов (<code>IDisposable</code>).</li>
+</ul>
+
+<hr>
+
+<h2>13. Домашнее задание</h2>
+<ol>
+  <li>Реализовать интерфейс <code>IComparable&lt;Book&gt;</code> для класса <code>Book</code> (сортировка по названию) и продемонстрировать <code>Sort()</code> на каталоге.</li>
+  <li>Объяснить своими словами разницу между <code>ICatalogable</code>/<code>ILendable</code>/<code>ILibraryItem</code> и абстрактным классом <code>LibraryItem</code>.</li>
+  <li><i>Со звёздочкой:</i> добавить в <code>ILibraryLogger</code> метод <code>LogWarning</code> с реализацией по умолчанию и показать, что существующий <code>SimpleLibraryLogger</code> продолжает компилироваться.</li>
+</ol>
+
+<footer>
+  Учебное пособие по ООП на C#. Урок 5. Библиотечная тематика.
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-csharp.min.js"></script>
+</body>
+</html>

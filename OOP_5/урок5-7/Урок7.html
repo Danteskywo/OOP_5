@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Урок 7. S — Принцип единственной ответственности</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css">
+<style>
+  :root {
+    --accent: #2c5aa0;
+    --accent-light: #e8f0fb;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --muted: #57606a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+    color: var(--text);
+    line-height: 1.65;
+    font-size: 16px;
+  }
+  h1 { font-size: 2em; border-bottom: 3px solid var(--accent); padding-bottom: 8px; margin-top: 0; }
+  h2 { font-size: 1.45em; margin-top: 2em; color: var(--accent); border-left: 5px solid var(--accent); padding-left: 12px; }
+  h3 { font-size: 1.2em; margin-top: 1.5em; }
+  p { margin: 0.6em 0; }
+  ul, ol { padding-left: 1.4em; }
+  li { margin: 0.35em 0; }
+  code { background: #f0f3f6; padding: 2px 6px; border-radius: 4px; font-family: "Consolas", "Courier New", monospace; font-size: 0.92em; }
+  pre { border-radius: 8px; overflow-x: auto; }
+  pre[class*="language-"] { margin: 1em 0; padding: 16px 18px; font-size: 14.5px; line-height: 1.5; }
+  :not(pre) > code { white-space: nowrap; }
+
+  .alert {
+    padding: 12px 16px;
+    border-left: 5px solid var(--accent);
+    background: var(--accent-light);
+    border-radius: 6px;
+    margin: 1em 0;
+  }
+  .alert-warn { border-left-color: #d9822b; background: #fff4e6; }
+  .alert-title { font-weight: 700; margin-bottom: 4px; display: block; }
+
+  details {
+    background: #f7f9fc;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    padding: 10px 16px;
+    margin: 0.7em 0;
+  }
+  details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--accent);
+    list-style: none;
+    user-select: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "▸ "; display: inline-block; }
+  details[open] summary::before { content: "▾ "; }
+  details[open] summary { margin-bottom: 8px; }
+  details p { margin: 0.3em 0; }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1em 0;
+    font-size: 0.95em;
+  }
+  th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--accent-light); font-weight: 700; }
+
+  .task {
+    background: #f0f9ff;
+    border: 2px dashed var(--accent);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin: 1.2em 0;
+  }
+  .task h3 { margin-top: 0; }
+
+  .glossary { background: #fafbfc; border: 1px solid var(--border); border-radius: 8px; padding: 12px 20px; margin: 1em 0; }
+  .glossary dt { font-weight: 700; margin-top: 8px; }
+  .glossary dd { margin: 2px 0 8px 0; }
+
+  .bad { color: #b42318; font-weight: 700; }
+  .good { color: #1a7f37; font-weight: 700; }
+
+  footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9em; }
+</style>
+</head>
+<body>
+
+<h1>Урок 7. S — Принцип единственной ответственности</h1>
+
+<p><b>Цели урока:</b></p>
+<ul>
+  <li>понять, что такое принцип единственной ответственности (SRP);</li>
+  <li>научиться находить классы с несколькими ответственностями;</li>
+  <li>освоить рефакторинг: разделение большого класса на несколько узкоспециализированных;</li>
+  <li>увидеть место SRP в наборе принципов SOLID.</li>
+</ul>
+
+<h2>Ключевые термины</h2>
+<dl class="glossary">
+  <dt>Принцип единственной ответственности (SRP, Single Responsibility Principle)</dt>
+  <dd>У класса должна быть только одна причина для изменения — одна ответственность.</dd>
+  <dt>Ответственность (Responsibility)</dt>
+  <dd>Обязанность класса, которая может стать причиной его изменения (хранение, уведомление, логирование, форматирование и т.п.).</dd>
+  <dt>Причина изменения (Reason to Change)</dt>
+  <dd>Внешнее требование, из-за которого приходится править класс. Если причин больше одной — SRP нарушен.</dd>
+  <dt>Связность (Cohesion)</dt>
+  <dd>Насколько члены класса логически связаны друг с другом. SRP повышает связность.</dd>
+  <dt>Связанность (Coupling)</dt>
+  <dd>Насколько классы зависят друг от друга. SRP помогает снизить связанность за счёт чётких границ.</dd>
+  <dt>Разделение ответственности (Separation of Concerns)</dt>
+  <dd>Идея, что разные аспекты системы (хранение, логика, представление) должны быть разделены по разным модулям.</dd>
+  <dt>Рефакторинг (Refactoring)</dt>
+  <dd>Изменение внутренней структуры кода без изменения его поведения.</dd>
+  <dt>Репозиторий (Repository)</dt>
+  <dd>Класс, отвечающий только за доступ к данным (сохранение, чтение, поиск).</dd>
+  <dt>Сервис (Service)</dt>
+  <dd>Класс, отвечающий за бизнес-логику или координацию действий между другими классами.</dd>
+  <dt>Логгер (Logger)</dt>
+  <dd>Класс, отвечающий только за запись сообщений в журнал.</dd>
+  <dt>SOLID</dt>
+  <dd>Набор из пяти принципов объектно-ориентированного проектирования: S, O, L, I, D.</dd>
+  <dt>God Object</dt>
+  <dd>Антипаттерн: класс, который «знает и умеет всё». Прямое нарушение SRP.</dd>
+</dl>
+
+<hr>
+
+<h2>1. Повторение: блиц-опрос</h2>
+<p>Вопросы по прошлому уроку (делегаты, события, паттерн «Наблюдатель»). <b>Нажмите на вопрос, чтобы увидеть ответ.</b></p>
+
+<details>
+  <summary>1. Что такое делегат?</summary>
+  <p>Ссылочный тип, который описывает сигнатуру метода и хранит ссылку на метод (или несколько методов). Позволяет передавать методы как значения.</p>
+</details>
+
+<details>
+  <summary>2. Чем событие отличается от делегата?</summary>
+  <p>Событие — это делегат с ограниченным доступом. Извне можно только подписаться (<code>+=</code>) или отписаться (<code>-=</code>); вызвать событие может только класс-издатель.</p>
+</details>
+
+<details>
+  <summary>3. Что такое многоадресный делегат?</summary>
+  <p>Делегат, содержащий несколько методов в списке вызова. При вызове выполняются все методы по очереди.</p>
+</details>
+
+<details>
+  <summary>4. Как реализуется паттерн «Наблюдатель» на событиях?</summary>
+  <p>Издатель объявляет событие и вызывает его при изменении. Подписчики добавляют свои обработчики через <code>+=</code> и реагируют на событие. Издатель не знает конкретных подписчиков.</p>
+</details>
+
+<details>
+  <summary>5. Зачем нужны <code>Action</code>, <code>Func</code> и <code>EventHandler</code>?</summary>
+  <p>Это стандартные делегаты .NET: <code>Action</code> — метод без возврата, <code>Func</code> — с возвратом, <code>EventHandler</code> — стандартный делегат для событий вида <code>(object sender, EventArgs e)</code>.</p>
+</details>
+
+<details>
+  <summary>6. Почему важно отписываться от событий?</summary>
+  <p>Издатель хранит ссылки на подписчиков. Если подписчик не отписался и больше не нужен, он не будет собран сборщиком мусора — это потенциальная утечка памяти.</p>
+</details>
+
+<hr>
+
+<h2>2. Проблема: один класс делает всё</h2>
+<p>Представим библиотеку. В системе есть класс <code>Library</code>, и поначалу он кажется удобным: хранит книги, выдаёт их читателям, отправляет уведомления, пишет логи, формирует отчёты.</p>
+
+<pre class="language-csharp"><code>public class Library
+{
+    private List&lt;Book&gt; _books = new List&lt;Book&gt;();
+
+    // 1. Хранение книг
+    public void AddBook(Book book) =&gt; _books.Add(book);
+    public Book FindByTitle(string title) =&gt; _books.FirstOrDefault(b =&gt; b.Title == title);
+
+    // 2. Выдача книги
+    public void LendBook(Book book, Reader reader)
+    {
+        book.IsAvailable = false;
+        reader.BorrowedBooks.Add(book);
+        // 3. Уведомление читателя
+        Console.WriteLine($"EMAIL: {reader.Email}, книга «{book.Title}» выдана");
+        // 4. Логирование
+        Console.WriteLine($"[LOG] {DateTime.Now}: выдана книга {book.Title}");
+    }
+
+    // 5. Формирование отчёта
+    public string GenerateReport()
+    {
+        return string.Join("\n", _books.Select(b =&gt; $"{b.Title} — {(b.IsAvailable ? "в наличии" : "выдана")}"));
+    }
+}</code></pre>
+
+<p>Что не так с этим классом?</p>
+<ul>
+  <li>Изменение формата email-уведомлений заставит править <code>Library</code>.</li>
+  <li>Переход на другую систему логирования — снова правка <code>Library</code>.</li>
+  <li>Изменение формата отчёта — опять <code>Library</code>.</li>
+  <li>Смена способа хранения (например, переход на базу данных) — снова <code>Library</code>.</li>
+</ul>
+<p>У класса <b>четыре разные причины для изменения</b>. Это классический <b>God Object</b> — антипаттерн, прямое нарушение принципа единственной ответственности.</p>
+
+<div class="alert">
+  <span class="alert-title">Вывод</span>
+  Класс должен иметь <b>одну причину для изменения</b>. Если класс «знает и умеет всё», любое изменение в системе задевает его — код становится хрупким и трудным для тестирования.
+</div>
+
+<hr>
+
+<h2>3. Принцип единственной ответственности: определение и аналогия</h2>
+<p><b>Принцип единственной ответственности (SRP)</b> — у класса должна быть только одна причина для изменения. Иными словами, класс отвечает за одну задачу и инкапсулирует одну ответственность.</p>
+
+<h3>Аналогия из библиотеки</h3>
+<ul>
+  <li><b>Библиотекарь-«универсал»</b> — сам хранит фонд, выдаёт книги, рассылает уведомления, пишет отчёты и ведёт журнал. Если меняется форма отчёта — переучивается весь библиотекарь. Если меняется система уведомлений — снова он.</li>
+  <li><b>Разделение ролей</b> — в библиотеке есть <b>хранитель фонда</b> (отвечает за каталог), <b>библиотекарь на выдаче</b> (выдаёт книги), <b>секретарь</b> (рассылает уведомления), <b>бухгалтер</b> (пишет отчёты). Каждый знает своё дело и меняется только по своей причине.</li>
+</ul>
+
+<p>SRP не про то, что у класса должен быть один метод. Он про то, что у класса должна быть <b>одна зона ответственности</b>. Класс <code>BookRepository</code> может иметь методы <code>Add</code>, <code>Remove</code>, <code>FindByTitle</code>, <code>FindByAuthor</code> — все они относятся к одной ответственности «доступ к данным».</p>
+
+<div class="alert alert-warn">
+  <span class="alert-title">Золотое правило</span>
+  Если вы не можете назвать ответственность класса одним коротким предложением без союза «и» — вероятно, SRP нарушен. «Класс хранит книги <b>и</b> отправляет уведомления» — это две ответственности.
+</div>
+
+<hr>
+
+<h2>4. Основной материал</h2>
+
+<h3>4.1. Выделение репозитория: доступ к данным</h3>
+<p>Первый шаг — вынести хранение книг в отдельный класс <code>BookRepository</code>. Он отвечает только за доступ к данным.</p>
+
+<pre class="language-csharp"><code>public class BookRepository
+{
+    private readonly List&lt;Book&gt; _books = new List&lt;Book&gt;();
+
+    public void Add(Book book) =&gt; _books.Add(book);
+    public Book FindByTitle(string title) =&gt; _books.FirstOrDefault(b =&gt; b.Title == title);
+    public IEnumerable&lt;Book&gt; GetAll() =&gt; _books;
+}</code></pre>
+
+<p>Теперь <code>BookRepository</code> меняется только по одной причине — если меняется способ хранения данных.</p>
+
+<h3>4.2. Выделение сервиса уведомлений</h3>
+<p>Уведомления читателей — отдельная ответственность. Создадим <code>NotificationService</code>.</p>
+
+<pre class="language-csharp"><code>public class NotificationService
+{
+    public void NotifyBookLent(Book book, Reader reader)
+    {
+        Console.WriteLine($"EMAIL: {reader.Email}, книга «{book.Title}» выдана");
+    }
+
+    public void NotifyBookReturned(Book book, Reader reader)
+    {
+        Console.WriteLine($"EMAIL: {reader.Email}, книга «{book.Title}» возвращена");
+    }
+}</code></pre>
+
+<h3>4.3. Выделение логгера</h3>
+<p>Логирование — ещё одна ответственность. Класс <code>LibraryLogger</code> отвечает только за запись сообщений в журнал.</p>
+
+<pre class="language-csharp"><code>public class LibraryLogger
+{
+    public void Log(string message)
+    {
+        Console.WriteLine($"[LOG] {DateTime.Now:HH:mm:ss}: {message}");
+    }
+}</code></pre>
+
+<h3>4.4. Выделение сервиса отчётов</h3>
+<p>Формирование отчёта — четвёртая ответственность. Вынесем её в <code>ReportGenerator</code>.</p>
+
+<pre class="language-csharp"><code>public class ReportGenerator
+{
+    public string GenerateAvailabilityReport(IEnumerable&lt;Book&gt; books)
+    {
+        return string.Join("\n", books.Select(b =&gt;
+            $"{b.Title} — {(b.IsAvailable ? "в наличии" : "выдана")}"));
+    }
+}</code></pre>
+
+<h3>4.5. Рефакторинг: было / стало</h3>
+<p>Теперь <code>Library</code> координирует работу, но не выполняет чужие обязанности. Он зависит от репозитория, уведомлений и логгера.</p>
+
+<pre class="language-csharp"><code>public class Library
+{
+    private readonly BookRepository _repository;
+    private readonly NotificationService _notifier;
+    private readonly LibraryLogger _logger;
+
+    public Library(BookRepository repository, NotificationService notifier, LibraryLogger logger)
+    {
+        _repository = repository;
+        _notifier = notifier;
+        _logger = logger;
+    }
+
+    public void AddBook(Book book)
+    {
+        _repository.Add(book);
+        _logger.Log($"Добавлена книга: {book.Title}");
+    }
+
+    public void LendBook(Book book, Reader reader)
+    {
+        book.IsAvailable = false;
+        reader.BorrowedBooks.Add(book);
+        _notifier.NotifyBookLent(book, reader);
+        _logger.Log($"Выдана книга: {book.Title} читателю {reader.Name}");
+    }
+}</code></pre>
+
+<p>Что изменилось:</p>
+<ul>
+  <li><b>Одна причина для изменения</b> у каждого класса: репозиторий меняется при смене хранилища, уведомления — при смене канала связи, логгер — при смене формата логов, сервис — при изменении бизнес-правил выдачи.</li>
+  <li><b>Легче тестировать</b>: каждый класс можно проверить отдельно.</li>
+  <li><b>Легче расширять</b>: добавление SMS-уведомлений не затрагивает <code>Library</code>.</li>
+</ul>
+
+<h3>4.6. SRP в контексте SOLID</h3>
+<p>SRP — первая буква в наборе принципов SOLID:</p>
+<ul>
+  <li><b>S</b> — Single Responsibility Principle (единственная ответственность) — <i>текущий урок</i>.</li>
+  <li><b>O</b> — Open/Closed Principle (открытость для расширения, закрытость для изменения).</li>
+  <li><b>L</b> — Liskov Substitution Principle (принцип подстановки Барбары Лисков).</li>
+  <li><b>I</b> — Interface Segregation Principle (разделение интерфейсов).</li>
+  <li><b>D</b> — Dependency Inversion Principle (инверсия зависимостей).</li>
+</ul>
+
+<p>SRP — фундамент: если классы имеют одну ответственность, их проще расширять (O), подменять наследниками (L), разбивать на узкие интерфейсы (I) и внедрять зависимости (D).</p>
+
+<div class="alert">
+  <span class="alert-title">Интересный факт</span>
+  Роберт Мартин (Uncle Bob) ввёл термин SRP в книге «Agile Software Development: Principles, Patterns, and Practices» (2002). Изначально он формулировал его так: «У класса должна быть одна, и только одна, причина для изменения».
+</div>
+
+<hr>
+
+<h2>5. Сравнение: «до» и «после» рефакторинга</h2>
+
+<table>
+  <tr><th>Критерий</th><th><span class="bad">Было</span>: God Object <code>Library</code></th><th><span class="good">Стало</span>: <code>Library</code> + сервисы</th></tr>
+  <tr><td>Количество ответственностей в классе</td><td>4–5</td><td>1 у каждого</td></tr>
+  <tr><td>Причин для изменения</td><td>Много</td><td>Одна у каждого класса</td></tr>
+  <tr><td>Связность (cohesion)</td><td>Низкая</td><td>Высокая</td></tr>
+  <tr><td>Связанность (coupling)</td><td>Высокая</td><td>Низкая (через зависимости)</td></tr>
+  <tr><td>Тестируемость</td><td>Сложно: нужно поднимать всё</td><td>Каждый класс тестируется отдельно</td></tr>
+  <tr><td>Расширяемость</td><td>Требует правки <code>Library</code></td><td>Добавляем новый класс-сервис</td></tr>
+  <tr><td>Читаемость</td><td>Трудно понять, за что отвечает класс</td><td>Имя класса = его ответственность</td></tr>
+</table>
+
+<hr>
+
+<h2>6. Связь с библиотекой .NET</h2>
+<ul>
+  <li><b><code>ILogger</code> / <code>ILogger&lt;T&gt;</code></b> — стандартный интерфейс логирования в .NET. Отдельный класс отвечает только за логи, а не за бизнес-логику.</li>
+  <li><b>ASP.NET Core: Controller / Service / Repository</b> — типичное разделение по SRP: контроллер принимает запрос, сервис содержит бизнес-логику, репозиторий работает с данными.</li>
+  <li><b><code>IEmailSender</code></b> — стандартный интерфейс для отправки email; отдельный класс отвечает только за email.</li>
+  <li><b>Entity Framework: <code>DbContext</code> и репозитории</b> — <code>DbContext</code> отвечает за доступ к данным, а не за бизнес-правила.</li>
+  <li><b><code>IOptions&lt;T&gt;</code></b> — отдельный класс для конфигурации; не смешивается с логикой.</li>
+</ul>
+
+<hr>
+
+<div class="task">
+  <h3>7. Практическое задание</h3>
+  <p><b>Задача:</b> отрефакторить класс <code>Library</code>, нарушающий SRP, разделив его на несколько классов с единственной ответственностью.</p>
+  <p><b>Требования:</b></p>
+  <ol>
+    <li>Создайте класс <code>Book</code> со свойствами <code>Title</code>, <code>Author</code>, <code>IsAvailable</code> и класс <code>Reader</code> со свойствами <code>Name</code>, <code>Email</code> и списком <code>BorrowedBooks</code>.</li>
+    <li>Создайте «плохой» класс <code>LibraryGod</code>, который одновременно хранит книги, выдаёт их, отправляет email-уведомление, пишет лог и формирует отчёт.</li>
+    <li>Разделите его на четыре класса: <code>BookRepository</code> (хранение), <code>NotificationService</code> (уведомления), <code>LibraryLogger</code> (логирование), <code>ReportGenerator</code> (отчёты).</li>
+    <li>Создайте «тонкий» <code>Library</code>, который только координирует работу этих классов через конструктор (внедрение зависимостей).</li>
+    <li>Продемонстрируйте в <code>Main</code>: добавьте книгу, выдайте её читателю, сформируйте отчёт — и убедитесь, что каждый класс можно заменить независимо (например, подменить <code>NotificationService</code> на заглушку).</li>
+    <li><i>Дополнительно:</i> добавьте новый класс <code>SmsNotificationService</code> и подставьте его вместо email-версии — без изменения <code>Library</code>. Убедитесь, что это работает.</li>
+  </ol>
+</div>
+
+<hr>
+
+<h2>8. Итоги урока</h2>
+<ul>
+  <li><b>SRP</b> — у класса должна быть одна причина для изменения, одна ответственность.</li>
+  <li><b>God Object</b> — антипаттерн: класс, который «знает и умеет всё». Прямое нарушение SRP.</li>
+  <li>SRP не означает «один метод на класс» — он про одну <b>зону ответственности</b>.</li>
+  <li>Признак нарушения SRP: класс трудно описать одним коротким предложением без союза «и».</li>
+  <li>Разделение ответственности повышает <b>связность</b> и снижает <b>связанность</b>.</li>
+  <li>Классы с одной ответственностью проще <b>тестировать</b> и <b>расширять</b>.</li>
+  <li>SRP — первая буква <b>SOLID</b> и фундамент для остальных принципов (O, L, I, D).</li>
+</ul>
+
+<hr>
+
+<h2>9. Домашнее задание</h2>
+<ol>
+  <li>Возьмите класс <code>Order</code> из любой вашей учебной программы (или придумайте класс <code>Order</code> для интернет-магазина) и определите, сколько у него ответственностей. Разделите его на несколько классов по SRP.</li>
+  <li>Объясните своими словами, почему <code>LibraryGod</code> из задания сложнее тестировать, чем набор из <code>BookRepository</code>, <code>NotificationService</code>, <code>LibraryLogger</code> и <code>ReportGenerator</code>.</li>
+  <li><i>Со звёздочкой:</i> найдите в .NET-библиотеке (например, в ASP.NET Core) пример класса, нарушающего SRP, и предложите, как его разделить. Опишите новую структуру классов.</li>
+</ol>
+
+<footer>
+  Учебное пособие по ООП на C#. Урок 7. S — Принцип единственной ответственности. Библиотечная тематика.
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-csharp.min.js"></script>
+</body>
+</html>

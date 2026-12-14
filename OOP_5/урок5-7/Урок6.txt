@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Урок 6. Делегаты, события и паттерн «Наблюдатель»</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css">
+<style>
+  :root {
+    --accent: #2c5aa0;
+    --accent-light: #e8f0fb;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --muted: #57606a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+    color: var(--text);
+    line-height: 1.65;
+    font-size: 16px;
+  }
+  h1 { font-size: 2em; border-bottom: 3px solid var(--accent); padding-bottom: 8px; margin-top: 0; }
+  h2 { font-size: 1.45em; margin-top: 2em; color: var(--accent); border-left: 5px solid var(--accent); padding-left: 12px; }
+  h3 { font-size: 1.2em; margin-top: 1.5em; }
+  p { margin: 0.6em 0; }
+  ul, ol { padding-left: 1.4em; }
+  li { margin: 0.35em 0; }
+  code { background: #f0f3f6; padding: 2px 6px; border-radius: 4px; font-family: "Consolas", "Courier New", monospace; font-size: 0.92em; }
+  pre { border-radius: 8px; overflow-x: auto; }
+  pre[class*="language-"] { margin: 1em 0; padding: 16px 18px; font-size: 14.5px; line-height: 1.5; }
+  :not(pre) > code { white-space: nowrap; }
+
+  .alert {
+    padding: 12px 16px;
+    border-left: 5px solid var(--accent);
+    background: var(--accent-light);
+    border-radius: 6px;
+    margin: 1em 0;
+  }
+  .alert-warn { border-left-color: #d9822b; background: #fff4e6; }
+  .alert-title { font-weight: 700; margin-bottom: 4px; display: block; }
+
+  details {
+    background: #f7f9fc;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    padding: 10px 16px;
+    margin: 0.7em 0;
+  }
+  details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--accent);
+    list-style: none;
+    user-select: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "▸ "; display: inline-block; }
+  details[open] summary::before { content: "▾ "; }
+  details[open] summary { margin-bottom: 8px; }
+  details p { margin: 0.3em 0; }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1em 0;
+    font-size: 0.95em;
+  }
+  th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--accent-light); font-weight: 700; }
+
+  .task {
+    background: #f0f9ff;
+    border: 2px dashed var(--accent);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin: 1.2em 0;
+  }
+  .task h3 { margin-top: 0; }
+
+  .glossary { background: #fafbfc; border: 1px solid var(--border); border-radius: 8px; padding: 12px 20px; margin: 1em 0; }
+  .glossary dt { font-weight: 700; margin-top: 8px; }
+  .glossary dd { margin: 2px 0 8px 0; }
+
+  footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9em; }
+</style>
+</head>
+<body>
+
+<h1>Урок 6. Делегаты, события и паттерн «Наблюдатель»</h1>
+
+<p><b>Цели урока:</b></p>
+<ul>
+  <li>понять, что такое делегат и как он хранит ссылку на метод;</li>
+  <li>освоить многоадресные делегаты и события;</li>
+  <li>научиться реализовывать паттерн «Наблюдатель» на событиях;</li>
+  <li>использовать стандартные делегаты <code>Action</code>, <code>Func</code>, <code>EventHandler</code>.</li>
+</ul>
+
+<h2>Ключевые термины</h2>
+<dl class="glossary">
+  <dt>Делегат (Delegate)</dt>
+  <dd>Ссылочный тип, описывающий сигнатуру метода и хранящий ссылку на метод (или несколько методов).</dd>
+  <dt>Сигнатура делегата</dt>
+  <dd>Набор параметров и тип возвращаемого значения, которым должен соответствовать метод.</dd>
+  <dt>Многоадресный делегат (Multicast Delegate)</dt>
+  <dd>Делегат, содержащий несколько методов в списке вызова; при вызове выполняются все по очереди.</dd>
+  <dt>Событие (Event)</dt>
+  <dd>Член класса на основе делегата, позволяющий издателю уведомлять подписчиков. Извне доступны только <code>+=</code> и <code>-=</code>.</dd>
+  <dt>Издатель (Publisher)</dt>
+  <dd>Класс, который объявляет событие и вызывает его при наступлении изменения.</dd>
+  <dt>Подписчик (Subscriber)</dt>
+  <dd>Класс или метод, который подписался на событие и реагирует на него.</dd>
+  <dt>Обработчик события (Event Handler)</dt>
+  <dd>Метод, который выполняется при срабатывании события.</dd>
+  <dt>EventHandler / EventHandler&lt;TEventArgs&gt;</dt>
+  <dd>Стандартные делегаты .NET для событий: <code>(object sender, EventArgs e)</code>.</dd>
+  <dt>EventArgs</dt>
+  <dd>Базовый класс для данных события; наследники передают дополнительную информацию подписчикам.</dd>
+  <dt>Паттерн «Наблюдатель» (Observer)</dt>
+  <dd>Паттерн, в котором издатель хранит список подписчиков и уведомляет их об изменениях.</dd>
+  <dt>Слабая связность (Loose Coupling)</dt>
+  <dd>Издатель не знает конкретных подписчиков — он зависит только от делегата/события.</dd>
+  <dt>Отписка (Unsubscribe)</dt>
+  <dd>Удаление обработчика из события через <code>-=</code>; важно для предотвращения утечек памяти.</dd>
+</dl>
+
+<hr>
+
+<h2>1. Повторение: блиц-опрос</h2>
+<p>Вопросы по прошлому уроку (интерфейсы). <b>Нажмите на вопрос, чтобы увидеть ответ.</b></p>
+
+<details>
+  <summary>1. Что такое интерфейс?</summary>
+  <p>Ссылочный тип, который определяет <b>контракт</b> — набор публичных членов без реализации. Класс, реализующий интерфейс, обязан предоставить реализацию всех его членов.</p>
+</details>
+
+<details>
+  <summary>2. Чем неявная реализация интерфейса отличается от явной?</summary>
+  <p>Неявная — обычный публичный метод класса, доступный напрямую. Явная — метод вида <code>void INotifier.Send(...)</code>, доступный только через ссылку на интерфейс.</p>
+</details>
+
+<details>
+  <summary>3. Может ли класс реализовать несколько интерфейсов?</summary>
+  <p><b>Да.</b> Класс может наследоваться только от одного базового класса, но реализовывать сколько угодно интерфейсов.</p>
+</details>
+
+<details>
+  <summary>4. Что такое метод по умолчанию в интерфейсе?</summary>
+  <p>Метод интерфейса с готовой реализацией (C# 8+). Классы, реализующие интерфейс, могут его не переопределять — тогда используется версия из интерфейса.</p>
+</details>
+
+<details>
+  <summary>5. Почему интерфейсы помогают слабой связности?</summary>
+  <p>Код зависит от абстракции (интерфейса), а не от конкретной реализации. Можно подставить любой класс, реализующий интерфейс, не меняя вызывающий код.</p>
+</details>
+
+<details>
+  <summary>6. Какой интерфейс .NET позволяет перебирать коллекцию в <code>foreach</code>?</summary>
+  <p><code>IEnumerable&lt;T&gt;</code>. Благодаря ему LINQ и <code>foreach</code> работают с <code>List&lt;T&gt;</code>, массивами и другими коллекциями.</p>
+</details>
+
+<hr>
+
+<h2>2. Проблема: как уведомлять читателей о новых книгах</h2>
+<p>Представим библиотеку. Когда в фонд поступает новая книга, нужно уведомить читателей: по email, SMS или push. Есть несколько классов-отправителей:</p>
+
+<pre class="language-csharp"><code>public class EmailNotifier { public void SendEmail(string message) { /*...*/ } }
+public class SmsNotifier   { public void SendSms(string message)   { /*...*/ } }
+public class PushNotifier  { public void SendPush(string message)  { /*...*/ } }</code></pre>
+
+<p>Если <code>LibraryService</code> будет сам вызывать <code>EmailNotifier.SendEmail</code>, <code>SmsNotifier.SendSms</code> и <code>PushNotifier.SendPush</code>, то при добавлении нового канала (например, Telegram) придётся менять код сервиса. Кроме того, подписчиков может быть много, и они могут появляться и исчезать.</p>
+
+<p>Нужен механизм, при котором библиотека (издатель) просто сообщает: «поступила новая книга», а подписчики сами реагируют на это событие. Издатель не должен знать, кто именно подписан и сколько их.</p>
+
+<div class="alert">
+  <span class="alert-title">Вывод</span>
+  Нужен механизм «подписки на уведомления»: издатель объявляет событие, подписчики добавляют свои обработчики, а при наступлении изменения издатель вызывает событие. Этот механизм в C# строится на <b>делегатах</b> и <b>событиях</b>, а паттерн называется <b>«Наблюдатель»</b>.
+</div>
+
+<hr>
+
+<h2>3. Делегаты и события: определение и синтаксис</h2>
+<p><b>Делегат (Delegate)</b> — ссылочный тип, который описывает сигнатуру метода и хранит ссылку на метод (или несколько методов). Делегат позволяет передавать методы как значения и вызывать их через эту ссылку.</p>
+
+<p><b>Событие (Event)</b> — член класса, основанный на делегате. Оно позволяет издателю уведомлять подписчиков. Извне события можно только подписаться (<code>+=</code>) или отписаться (<code>-=</code>); вызвать событие может только сам класс-издатель.</p>
+
+<h3>Аналогия из библиотеки</h3>
+<ul>
+  <li><b>Библиотекарь (издатель)</b> вывешивает объявление «Поступила новая книга» — это <b>событие</b>.</li>
+  <li><b>Читатели (подписчики)</b> подписались на объявление и каждый реагирует по-своему: кто-то просит email, кто-то SMS.</li>
+  <li>Библиотекарю не нужно знать, кто именно подписан и сколько читателей. Он просто сообщает новость.</li>
+  <li><b>Отписка</b> — читатель перестаёт следить за объявлениями и больше не получает уведомлений.</li>
+</ul>
+
+<h3>Синтаксис</h3>
+
+<pre class="language-csharp"><code>// Объявление делегата: описывает сигнатуру метода
+public delegate void BookNotification(string message);
+
+// Объявление события на основе делегата
+public event BookNotification BookArrived;</code></pre>
+
+<p>Событие можно объявить и через стандартный делегат <code>Action&lt;T&gt;</code>:</p>
+
+<pre class="language-csharp"><code>public event Action&lt;Book&gt; BookArrived;</code></pre>
+
+<hr>
+
+<h2>4. Основной материал</h2>
+
+<h3>4.1. Делегаты: ссылка на метод</h3>
+<p>Делегат создаётся и получает ссылку на метод, сигнатура которого совпадает с сигнатурой делегата.</p>
+
+<pre class="language-csharp"><code>public delegate void BookNotification(string message);
+
+public class NotificationService
+{
+    public void SendEmail(string message) =&gt; Console.WriteLine($"EMAIL: {message}");
+    public void SendSms(string message)   =&gt; Console.WriteLine($"SMS: {message}");
+}
+
+class Program
+{
+    static void Main()
+    {
+        var service = new NotificationService();
+
+        // Ссылка на метод SendEmail
+        BookNotification notify = service.SendEmail;
+        notify("Поступила новая книга");
+    }
+}</code></pre>
+
+<h3>4.2. Многоадресные делегаты и отписка</h3>
+<p>Делегат может хранить несколько методов. При вызове выполняются все методы из списка вызова по очереди.</p>
+
+<pre class="language-csharp"><code>var service = new NotificationService();
+
+BookNotification notify = service.SendEmail;
+notify += service.SendSms; // добавляем второй метод
+
+notify("Книга ждёт вас на полке");
+// Вывод:
+// EMAIL: Книга ждёт вас на полке
+// SMS: Книга ждёт вас на полке
+
+notify -= service.SendSms; // отписка
+notify("Только email");</code></pre>
+
+<div class="alert alert-warn">
+  <span class="alert-title">Важно</span>
+  Если делегат не содержит ни одного метода, его вызов приведёт к <code>NullReferenceException</code>. Для событий и делегатов используйте проверку <code>?.</code> перед вызовом: <code>notify?.Invoke("...")</code>.
+</div>
+
+<h3>4.3. События: издатель и подписчик</h3>
+<p>Событие объявляется в классе-издателе. Подписчики добавляют свои обработчики через <code>+=</code>.</p>
+
+<pre class="language-csharp"><code>public class Book
+{
+    public string Title { get; set; }
+    public string Author { get; set; }
+}
+
+public class Library
+{
+    // Событие: книга поступила
+    public event Action&lt;Book&gt; BookArrived;
+
+    public void AddBook(Book book)
+    {
+        Console.WriteLine($"Добавлена книга: {book.Title}");
+        BookArrived?.Invoke(book); // уведомляем подписчиков
+    }
+}</code></pre>
+
+<p>Подписка и обработчик:</p>
+
+<pre class="language-csharp"><code>var library = new Library();
+
+library.BookArrived += OnBookArrived;
+
+library.AddBook(new Book { Title = "Война и мир", Author = "Л. Толстой" });
+
+static void OnBookArrived(Book book)
+{
+    Console.WriteLine($"Подписчик получил уведомление: {book.Title}");
+}</code></pre>
+
+<h3>4.4. Паттерн «Наблюдатель» на событиях</h3>
+<p>Издатель хранит событие, подписчики — независимые классы со своими обработчиками. Издатель не знает конкретных подписчиков.</p>
+
+<pre class="language-csharp"><code>public class EmailNotifier
+{
+    public void OnBookArrived(Book book) =&gt;
+        Console.WriteLine($"EMAIL: поступила книга «{book.Title}»");
+}
+
+public class SmsNotifier
+{
+    public void OnBookArrived(Book book) =&gt;
+        Console.WriteLine($"SMS: поступила книга «{book.Title}»");
+}
+
+class Program
+{
+    static void Main()
+    {
+        var library = new Library();
+        var email = new EmailNotifier();
+        var sms = new SmsNotifier();
+
+        library.BookArrived += email.OnBookArrived;
+        library.BookArrived += sms.OnBookArrived;
+
+        library.AddBook(new Book { Title = "Мастер и Маргарита", Author = "М. Булгаков" });
+
+        // Отписка SMS-подписчика
+        library.BookArrived -= sms.OnBookArrived;
+
+        library.AddBook(new Book { Title = "Преступление и наказание", Author = "Ф. Достоевский" });
+    }
+}</code></pre>
+
+<h3>4.5. Стандартные делегаты и EventArgs</h3>
+<p>В .NET есть готовые делегаты: <code>Action</code> (без возврата), <code>Func</code> (с возвратом), <code>Predicate</code> (возвращает <code>bool</code>). Для событий часто используют <code>EventHandler</code> и <code>EventHandler&lt;TEventArgs&gt;</code>.</p>
+
+<pre class="language-csharp"><code>// Данные события: книга
+public class BookEventArgs : EventArgs
+{
+    public Book Book { get; }
+
+    public BookEventArgs(Book book)
+    {
+        Book = book;
+    }
+}
+
+public class Library
+{
+    // Стандартный делегат для событий
+    public event EventHandler&lt;BookEventArgs&gt; BookArrived;
+
+    public void AddBook(Book book)
+    {
+        Console.WriteLine($"Добавлена книга: {book.Title}");
+        BookArrived?.Invoke(this, new BookEventArgs(book));
+    }
+}</code></pre>
+
+<p>Обработчик такого события имеет сигнатуру <code>(object sender, BookEventArgs e)</code>:</p>
+
+<pre class="language-csharp"><code>library.BookArrived += (sender, e) =&gt;
+{
+    Console.WriteLine($"Получено событие от {sender}: {e.Book.Title}");
+};</code></pre>
+
+<h3>4.6. Отписка и утечки памяти</h3>
+<p>Издатель хранит ссылки на подписчиков. Если подписчик больше не нужен, но не отписался, он не будет собран сборщиком мусора — это потенциальная утечка памяти.</p>
+
+<pre class="language-csharp"><code>library.BookArrived -= email.OnBookArrived; // отписка
+library.BookArrived -= sms.OnBookArrived;</code></pre>
+
+<hr>
+
+<h2>5. Сравнение: делегат, событие и прямой вызов</h2>
+
+<table>
+  <tr><th>Критерий</th><th>Прямой вызов</th><th>Делегат</th><th>Событие</th></tr>
+  <tr><td>Кто вызывает</td><td>Издатель знает конкретный класс</td><td>Любой, у кого есть ссылка на делегат</td><td>Только класс-издатель</td></tr>
+  <tr><td>Подписка</td><td>Не требуется</td><td><code>+=</code></td><td><code>+=</code></td></tr>
+  <tr><td>Связность</td><td>Сильная</td><td>Средняя</td><td>Слабая</td></tr>
+  <tr><td>Инкапсуляция</td><td>Нет</td><td>Слабая</td><td>Сильная</td></tr>
+  <tr><td>Назначение</td><td>Вызвать конкретный метод</td><td>Передать метод как значение</td><td>Уведомить подписчиков</td></tr>
+</table>
+
+<div class="alert">
+  <span class="alert-title">Золотое правило</span>
+  Если нужно уведомлять внешних подписчиков — используйте <b>событие</b>. Если нужно просто передать метод как параметр — используйте <b>делегат</b>.
+</div>
+
+<hr>
+
+<h2>6. Связь с библиотекой .NET</h2>
+<ul>
+  <li><b><code>Action</code></b> — делегат для метода без возвращаемого значения: <code>Action&lt;Book&gt;</code>.</li>
+  <li><b><code>Func&lt;T, TResult&gt;</code></b> — делегат для метода с возвращаемым значением: <code>Func&lt;Book, string&gt;</code>.</li>
+  <li><b><code>Predicate&lt;T&gt;</code></b> — делегат, возвращающий <code>bool</code>: удобно для фильтрации книг.</li>
+  <li><b><code>EventHandler</code> / <code>EventHandler&lt;TEventArgs&gt;</code></b> — стандартные делегаты для событий.</li>
+  <li><b><code>EventArgs</code></b> — базовый класс для данных события; наследники вроде <code>BookEventArgs</code> передают книгу.</li>
+  <li><b><code>IObservable&lt;T&gt;</code> / <code>IObserver&lt;T&gt;</code></b> — стандартные интерфейсы .NET для паттерна «Наблюдатель» (часто используются в Reactive Extensions).</li>
+</ul>
+
+<div class="alert">
+  <span class="alert-title">Интересный факт</span>
+  Ключевое слово <code>event</code> в C# — это не просто делегат, а делегат с ограниченным доступом: извне можно только подписаться или отписаться. Это защищает издателя от случайного вызова события из чужого кода.
+</div>
+
+<hr>
+
+<div class="task">
+  <h3>7. Практическое задание</h3>
+  <p><b>Задача:</b> создать систему уведомлений читателей библиотеки на событиях.</p>
+  <p><b>Требования:</b></p>
+  <ol>
+    <li>Создайте класс <code>Book</code> со свойствами <code>Title</code> и <code>Author</code>.</li>
+    <li>Создайте класс <code>BookEventArgs : EventArgs</code> со свойством <code>Book</code>.</li>
+    <li>Создайте класс <code>Library</code> с событием <code>event EventHandler&lt;BookEventArgs&gt; BookArrived</code> и методом <code>AddBook(Book book)</code>, который вызывает событие.</li>
+    <li>Создайте классы <code>EmailNotifier</code> и <code>SmsNotifier</code> с методами-обработчиками <code>(object sender, BookEventArgs e)</code>. Подпишите их на событие <code>BookArrived</code>.</li>
+    <li>Добавьте две книги, затем отпишите <code>SmsNotifier</code> и добавьте третью — убедитесь, что SMS-уведомление больше не приходит.</li>
+    <li><i>Дополнительно:</i> замените <code>EventHandler&lt;BookEventArgs&gt;</code> на <code>Action&lt;Book&gt;</code> и сравните, что изменилось в коде подписчиков.</li>
+  </ol>
+</div>
+
+<hr>
+
+<h2>8. Итоги урока</h2>
+<ul>
+  <li><b>Делегат</b> — тип, описывающий сигнатуру метода и хранящий ссылку на метод.</li>
+  <li><b>Многоадресный делегат</b> содержит несколько методов; при вызове выполняются все по очереди.</li>
+  <li><b>Событие</b> — делегат с ограниченным доступом: извне только <code>+=</code> и <code>-=</code>, вызвать может только издатель.</li>
+  <li><b>Паттерн «Наблюдатель»</b>: издатель уведомляет подписчиков через событие, не зная их конкретных типов.</li>
+  <li>Стандартные делегаты .NET: <code>Action</code>, <code>Func</code>, <code>Predicate</code>, <code>EventHandler</code>, <code>EventHandler&lt;TEventArgs&gt;</code>.</li>
+  <li><code>EventArgs</code> и его наследники передают данным события дополнительную информацию.</li>
+  <li>Не забывайте <b>отписываться</b> (<code>-=</code>), чтобы избежать утечек памяти.</li>
+</ul>
+
+<hr>
+
+<h2>9. Домашнее задание</h2>
+<ol>
+  <li>Реализуйте событие <code>BookDue</code> (срок возврата книги) с <code>BookEventArgs</code>. Подписчики <code>EmailNotifier</code> и <code>SmsNotifier</code> должны получать уведомление при вызове метода <code>ReturnBook(Book book)</code>.</li>
+  <li>Объясните своими словами, почему событие нельзя вызвать извне класса-издателя и как это связано с инкапсуляцией.</li>
+  <li><i>Со звёздочкой:</i> реализуйте паттерн «Наблюдатель» через интерфейс <code>IBookObserver</code> (без событий) и сравните событийную и интерфейсную версии по гибкости и объёму кода.</li>
+</ol>
+
+<footer>
+  Учебное пособие по ООП на C#. Урок 6. Делегаты, события и паттерн «Наблюдатель». Библиотечная тематика.
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-csharp.min.js"></script>
+</body>
+</html>
